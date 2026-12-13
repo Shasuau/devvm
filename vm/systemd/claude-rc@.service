@@ -11,7 +11,7 @@ Type=forking
 EnvironmentFile=%h/.config/devvm-projects/%i.env
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory=%h/code/%i
-ExecStart=/usr/bin/tmux -L rc-%i new-session -d -s %i -c %h/code/%i "%h/.local/bin/claude remote-control --name ${RC_NAME} --spawn ${RC_SPAWN}"
+ExecStart=/usr/bin/tmux -L rc-%i new-session -d -s %i -c %h/code/%i "%h/.local/bin/claude remote-control --permission-mode auto --name ${RC_NAME} --spawn ${RC_SPAWN}"
 ExecStop=/usr/bin/tmux -L rc-%i kill-server
 Restart=always
 RestartSec=30
