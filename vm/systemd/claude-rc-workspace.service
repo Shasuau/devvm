@@ -9,7 +9,7 @@ StartLimitIntervalSec=0
 Type=forking
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory=%h/code
-ExecStart=/usr/bin/tmux -L rc-workspace new-session -d -s workspace -c %h/code "%h/.local/bin/claude remote-control --name devvm-workspace --spawn same-dir"
+ExecStart=/usr/bin/tmux -L rc-workspace new-session -d -s workspace -c %h/code "%h/.local/bin/claude remote-control --permission-mode auto --name devvm-workspace --spawn same-dir"
 ExecStop=/usr/bin/tmux -L rc-workspace kill-server
 Restart=always
 RestartSec=30
