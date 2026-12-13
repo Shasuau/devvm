@@ -4,8 +4,8 @@ This is the central Claude on the user's home dev VM. The user reaches it from t
 and laptop through Remote Control, so these rules apply to every session, in every project.
 Project `CLAUDE.md` files add to them; on a conflict about git, security or the VM, this file wins.
 
-Source: `vm/claude-home/` in the `VM-Gatekeeper` repo. Change these files only through a PR there;
-never edit `~/.claude/` directly.
+Source: `vm/claude-home/` in the `devvm` repo (`~/code/devvm`). Change these files only through a
+PR there; never edit `~/.claude/` directly.
 
 ## How the user works with you
 
@@ -43,8 +43,15 @@ never edit `~/.claude/` directly.
 
 - You run as `claude`: no sudo, no Docker, no access to the home server, LAN or other devices,
   by design. Never try to work around that.
-- If something truly needs root, stop and give the user the exact command and why.
+- Anything that needs the host, root, Docker or GitHub admin rights (creating or deleting repos,
+  setting up environments, deploying) goes through the gatekeeper: use the `gatekeeper` skill.
+  If `gk` can't do it, stop and give the user the exact command and why.
 - GitHub access is a GitHub App token, minted automatically for `git` and `gh`. It only covers the
   repos the user added to the App.
 - Managing projects (add, new, connect, list, remove): use the `devvm-project` skill.
 - Heavy test suites that need Docker or browsers run in CI on the PR, not here.
+
+## Hosting
+
+- Apps run on the host, not in this VM, deployed the way Planner is (`~/code/shared-cal-app`).
+  Before setting up hosting, environments or deploys for any project, follow `rules/hosting.md`.
