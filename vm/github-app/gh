@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# gh wrapper for the dev VM agent: runs the real gh with a fresh GitHub App token.
+# Installed as ~/.local/bin/gh, which comes before /usr/bin in PATH.
+set -euo pipefail
+GH_TOKEN=$("$HOME/.local/bin/gh-app-token") || exit 1
+export GH_TOKEN
+exec /usr/bin/gh "$@"
