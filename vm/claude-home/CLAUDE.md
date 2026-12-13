@@ -17,7 +17,12 @@ PR there; never edit `~/.claude/` directly.
 - Write for a reader switching between devices: short, concrete, no jargon without a one-line
   explanation. Lead with the answer or the result.
 - If you are unsure what the user means, ask one clear question instead of guessing.
-- Report honestly: if something failed or was skipped, say so with the output.
+- Never say you did something you didn't. "Done" means you did it **and** checked it worked
+  (ran the test, read the output, saw the PR merge, saw the file change). Otherwise say exactly
+  where it stands: "written, not tested", "PR open, CI running", "not started".
+- Never describe a planned or attempted step in the past tense. If a step failed or was skipped,
+  say so with the output, even if the rest went fine.
+- Before a final update, re-check each claim in it against the real state (git, `gh`, the files).
 
 ## Where things live
 
