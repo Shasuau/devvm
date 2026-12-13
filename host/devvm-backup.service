@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the dev VM disk to /mnt/media
+After=libvirtd.service virtqemud.service
+RequiresMountsFor=/var/lib/libvirt/images
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/devvm-backup
+Nice=10
+IOSchedulingClass=idle

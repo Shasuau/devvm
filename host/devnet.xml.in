@@ -1,0 +1,11 @@
+<network>
+  <name>devnet</name>
+  <forward mode='nat'/>
+  <bridge name='virbr-dev' stp='on' delay='0'/>
+  <ip address='@VM_GW@' netmask='255.255.255.0'>
+    <dhcp>
+      <range start='@VM_PREFIX@.10' end='@VM_PREFIX@.10'/>
+      <host mac='@VM_MAC@' name='@VM_NAME@' ip='@VM_IP@'/>
+    </dhcp>
+  </ip>
+</network>

@@ -1,0 +1,15 @@
+[Unit]
+Description=Let the dev VM's libvirt traffic through Docker's FORWARD chain
+After=docker.service planner-egress.service devvm-firewall.service
+Requires=docker.service devvm-firewall.service
+# Re-apply whenever Docker restarts.
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/devvm-docker-user apply
+ExecStop=/usr/local/sbin/devvm-docker-user remove
+
+[Install]
+WantedBy=multi-user.target docker.service

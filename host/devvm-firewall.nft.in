@@ -1,0 +1,42 @@
+#!/usr/sbin/nft -f
+# Host-side wall around the dev VM. Loaded by devvm-firewall.service. It only touches its own
+# table, so it never flushes Docker's, libvirt's or planner-egress's rules.
+# Priority filter - 10 runs before Docker's iptables-nft chains and libvirt's own table; a drop
+# here is final for the packet whatever later chains say.
+
+table inet devvm
+delete table inet devvm
+
+table inet devvm {
+  set private4 {
+    type ipv4_addr
+    flags interval
+    elements = {
+      0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16,
+      172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4
+    }
+  }
+
+  # VM -> the host itself (any of its addresses: LAN, Docker bridges, tailnet, loopback).
+  # Only DHCP and DNS on the bridge address are allowed.
+  chain input {
+    type filter hook input priority filter - 10; policy accept;
+    iifname "virbr-dev" ct state established,related accept
+    iifname "virbr-dev" udp dport 67 accept
+    iifname "virbr-dev" ip daddr @VM_GW@ udp dport 53 accept
+    iifname "virbr-dev" ip daddr @VM_GW@ tcp dport 53 accept
+    iifname "virbr-dev" counter drop comment "devvm: VM to host"
+  }
+
+  chain forward {
+    type filter hook forward priority filter - 10; policy accept;
+    # Out of the VM: internet only. No LAN, no tailnet (100.64/10), no Docker networks, no IPv6.
+    iifname "virbr-dev" ip saddr != @VM_SUBNET@ counter drop comment "devvm: spoofed source"
+    iifname "virbr-dev" meta nfproto ipv6 counter drop comment "devvm: no IPv6"
+    iifname "virbr-dev" ct state established,related accept
+    iifname "virbr-dev" ip daddr @private4 counter drop comment "devvm: VM to private range"
+    # Into the VM: replies only. Nothing on the LAN or in Docker can open a connection to it.
+    oifname "virbr-dev" ct state established,related accept
+    oifname "virbr-dev" counter drop comment "devvm: new connection into VM"
+  }
+}

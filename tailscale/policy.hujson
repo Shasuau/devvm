@@ -1,0 +1,44 @@
+// Full tailnet policy: your current one (from the planner repo's deploy/hardening/tailscale-acl.hujson)
+// plus the dev VM. Paste it over the whole policy in the admin console (Access controls -> JSON editor).
+// The tests block runs on save: if the VM could reach the server, the save is refused.
+// Funnel stays off: there is still no nodeAttrs block.
+{
+  "tagOwners": {
+    "tag:server": ["autogroup:admin"],
+    "tag:devvm": ["autogroup:admin"],
+  },
+  "grants": [
+    // Your signed-in devices can reach the server on every port.
+    { "src": ["autogroup:member"], "dst": ["tag:server"], "ip": ["*"] },
+    // Your devices can reach each other (delete this grant if you want devices to reach only the server). Tagged nodes are never in autogroup:self.
+    { "src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"] },
+    // Your devices can reach the dev VM: Tailscale SSH (22), OpenSSH fallback (2222), mosh, Vite previews (5173).
+    {
+      "src": ["autogroup:member"],
+      "dst": ["tag:devvm"],
+      "ip": ["tcp:22", "tcp:2222", "udp:60000-60010", "tcp:5173"],
+    },
+    // No grant has tag:server or tag:devvm as src, so neither can start connections to anything.
+  ],
+  "ssh": [
+    {
+      "action": "check",
+      "src": ["autogroup:member"],
+      "dst": ["autogroup:self"],
+      "users": ["autogroup:nonroot", "root"],
+    },
+    // Tailscale SSH into the dev VM, as the admin or the agent user (never root).
+    {
+      "action": "check",
+      "src": ["autogroup:member"],
+      "dst": ["tag:devvm"],
+      "users": ["owner", "claude"],
+    },
+  ],
+  "tests": [
+    {
+      "src": "tag:devvm",
+      "deny": ["tag:server:22", "tag:server:443", "tag:server:8443", "tag:server:8444", "tag:server:5432"],
+    },
+  ],
+}

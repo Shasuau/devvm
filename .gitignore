@@ -1,0 +1,5 @@
+config.env
+authorized_keys
+*.qcow2
+*.iso
+/build/

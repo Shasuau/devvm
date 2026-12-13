@@ -1,0 +1,10 @@
+# OpenSSH is the fallback. Port 22 on the tailnet address belongs to Tailscale SSH, so OpenSSH
+# uses 2222. The VM firewall only accepts 2222 on tailscale0.
+Port 2222
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AllowUsers @ADMIN_USER@ @AGENT_USER@
+X11Forwarding no
+AllowAgentForwarding no

@@ -1,0 +1,72 @@
+#cloud-config
+# Rendered by host/install.sh. The rendered copy holds your password HASH (never the password)
+# and is deleted once the VM is created.
+hostname: @VM_NAME@
+timezone: @VM_TZ@
+ssh_pwauth: false
+disable_root: true
+
+users:
+  - name: @ADMIN_USER@
+    gecos: VM admin
+    shell: /bin/bash
+    groups: [sudo]
+    lock_passwd: false
+    passwd: '@ADMIN_HASH@'
+    ssh_authorized_keys:
+@SSH_KEYS@
+  - name: @AGENT_USER@
+    gecos: Claude agent (no sudo)
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+@SSH_KEYS@
+
+package_update: true
+package_upgrade: true
+packages:
+  - git
+  - gh
+  - tmux
+  - mosh
+  - curl
+  - ca-certificates
+  - jq
+  - xz-utils
+  - build-essential
+  - python3
+  - nftables
+  - unattended-upgrades
+  - apt-listchanges
+  - qemu-guest-agent
+
+write_files:
+  - path: /etc/devvm/vm.env
+    permissions: '0644'
+    encoding: b64
+    content: @B64_VM_ENV@
+  - path: /usr/local/sbin/devvm-firstboot
+    permissions: '0755'
+    encoding: b64
+    content: @B64_FIRSTBOOT@
+  - path: /etc/nftables.conf
+    permissions: '0644'
+    encoding: b64
+    content: @B64_NFT@
+  - path: /etc/ssh/sshd_config.d/10-devvm.conf
+    permissions: '0644'
+    encoding: b64
+    content: @B64_SSHD@
+  - path: /etc/devvm/agent-CLAUDE.md
+    permissions: '0644'
+    encoding: b64
+    content: @B64_AGENT_MD@
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: '0644'
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  - [systemctl, enable, --now, qemu-guest-agent]
+  - [/usr/local/sbin/devvm-firstboot]

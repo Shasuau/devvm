@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly dev VM backup
+
+[Timer]
+OnCalendar=*-*-* 03:40
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
