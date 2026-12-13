@@ -14,6 +14,12 @@ base=${BRANCH:-dev}
 n=$1; slug=$2; title=$3; note=$4
 [[ $n =~ ^[0-9]+$ ]] || { echo "land.sh: <num> must be a number" >&2; exit 2; }
 [[ $slug =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] || { echo "land.sh: <slug> must be lowercase letters, digits, dashes" >&2; exit 2; }
+# GitHub skips CI for a commit whose message contains one of these markers, and then the PR can
+# never merge (dev requires CI). Refuse them in the title, which becomes the commit message.
+t=$(printf '%s' "$title" | tr '[:upper:]' '[:lower:]')
+for m in "skip ci" "ci skip" "no ci" "skip actions" "actions skip" "skip-checks"; do
+  case "$t" in *"$m"*) echo "land.sh: title must not contain '$m' (GitHub would skip CI)" >&2; exit 2 ;; esac
+done
 nn=$(printf %02d "$n")
 br="agent/feat-$nn-$slug"
 
