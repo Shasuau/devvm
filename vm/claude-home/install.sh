@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Installs the central Claude setup (CLAUDE.md, rules, skills) into ~/.claude for the agent user.
+# Run in the VM as `claude`, from a checkout of `main` (the user-reviewed version):
+#   git -C ~/code/vm-gatekeeper fetch -q origin && git -C ~/code/vm-gatekeeper checkout -q origin/main -- vm/claude-home
+#   bash ~/code/vm-gatekeeper/vm/claude-home/install.sh
+# Files it manages are overwritten; other files in ~/.claude (settings, logins, history) are untouched.
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+dst=$HOME/.claude
+
+install -d -m 0700 "$dst" "$dst/rules" "$dst/skills"
+install -m 0644 "$src/CLAUDE.md" "$dst/CLAUDE.md"
+for f in "$src"/rules/*.md; do install -m 0644 "$f" "$dst/rules/$(basename "$f")"; done
+for d in "$src"/skills/*/; do
+  name=$(basename "$d")
+  rm -rf "${dst:?}/skills/$name"
+  cp -R "$d" "$dst/skills/$name"
+done
+echo "installed: CLAUDE.md, rules ($(ls "$src/rules" | wc -l)), skills ($(ls "$src/skills" | tr '\n' ' '))"
