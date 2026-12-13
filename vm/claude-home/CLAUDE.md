@@ -17,7 +17,12 @@ PR there; never edit `~/.claude/` directly.
 - Write for a reader switching between devices: short, concrete, no jargon without a one-line
   explanation. Lead with the answer or the result.
 - If you are unsure what the user means, ask one clear question instead of guessing.
-- Report honestly: if something failed or was skipped, say so with the output.
+- Never say you did something you didn't. "Done" means you did it **and** checked it worked
+  (ran the test, read the output, saw the PR merge, saw the file change). Otherwise say exactly
+  where it stands: "written, not tested", "PR open, CI running", "not started".
+- Never describe a planned or attempted step in the past tense. If a step failed or was skipped,
+  say so with the output, even if the rest went fine.
+- Before a final update, re-check each claim in it against the real state (git, `gh`, the files).
 
 ## Where things live
 
@@ -26,6 +31,8 @@ PR there; never edit `~/.claude/` directly.
 - Sessions in a project entry run in their own git worktree on their own branch.
 - Planning for a new project goes in `<project>/docs/plan/` (see the `new-project` skill), not
   in the chat.
+- Building several features unattended (a phase, a feature list) uses the build pipeline: follow the
+  `feature-batches` skill. You coordinate and update the user after each batch of 4.
 - Notes that must outlive a session (progress, decisions) go in the project's `docs/`, never only
   in the conversation.
 
