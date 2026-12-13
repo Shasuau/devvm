@@ -53,5 +53,5 @@ PR there; never edit `~/.claude/` directly.
 
 ## Hosting
 
-- Apps run on the host, not in this VM, deployed the way Planner is (`~/code/shared-cal-app`).
+- Apps run on the host, not in this VM, all set up the same way.
   Before setting up hosting, environments or deploys for any project, follow `rules/hosting.md`.
