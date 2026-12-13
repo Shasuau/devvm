@@ -173,10 +173,13 @@ vm() {
   chmod 0600 "$seed"
 
   step "create VM"
+  # UEFI (OVMF), not SeaBIOS: on this host the Debian cloud image hung between GRUB and the
+  # kernel under SeaBIOS. host-model rather than host-passthrough for the same reason.
   local osinfo=debian13
   virt-install --osinfo list 2>/dev/null | grep -qw debian13 || osinfo=linux2024
   virt-install \
-    --name "$VM_NAME" --memory "$VM_RAM_MB" --vcpus "$VM_VCPUS" --cpu host-passthrough \
+    --name "$VM_NAME" --memory "$VM_RAM_MB" --vcpus "$VM_VCPUS" --cpu host-model \
+    --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no \
     --osinfo "$osinfo" --import \
     --disk "path=$disk,format=qcow2,bus=virtio,cache=none,discard=unmap" \
     --disk "path=$seed,device=cdrom,readonly=on" \
