@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Installs the central Claude setup (CLAUDE.md, rules, skills, settings) into ~/.claude for the agent user.
-# Run in the VM as `claude`, from a checkout of `main` (the user-reviewed version):
-#   git -C ~/code/devvm fetch -q origin && git -C ~/code/devvm checkout -q origin/main -- vm/claude-home
-#   bash ~/code/devvm/vm/claude-home/install.sh
+# Run in the VM as `claude`, from `main` (the user-reviewed version), exported to a temp folder so
+# the ~/code/devvm checkout and its current branch are left untouched:
+#   git -C ~/code/devvm fetch -q origin && t=$(mktemp -d) &&
+#     git -C ~/code/devvm archive origin/main vm/claude-home | tar -x -C "$t" &&
+#     bash "$t/vm/claude-home/install.sh" && rm -rf "$t"
 # Files it manages are overwritten; other files in ~/.claude (settings, logins, history) are untouched.
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
