@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Shell scripts parse
+        run: |
+          set -e
+          for f in $(grep -rlE '^#!/usr/bin/env bash' --exclude-dir=.git .); do bash -n "$f"; echo "ok $f"; done
+      - name: shellcheck (errors only)
+        run: |
+          grep -rlE '^#!/usr/bin/env bash' --exclude-dir=.git . | xargs shellcheck -S error
+      - name: JSON files parse
+        run: for f in github/*.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
