@@ -31,6 +31,8 @@ PR there; never edit `~/.claude/` directly.
 - Sessions in a project entry run in their own git worktree on their own branch.
 - Planning for a new project goes in `<project>/docs/plan/` (see the `new-project` skill), not
   in the chat.
+- Building several features unattended (a phase, a feature list) uses the build pipeline: follow the
+  `feature-batches` skill. You coordinate and update the user after each batch of 4.
 - Notes that must outlive a session (progress, decisions) go in the project's `docs/`, never only
   in the conversation.
 
