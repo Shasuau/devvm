@@ -43,8 +43,11 @@ that `sudo /usr/local/sbin/planner-egress verify` still passes.
 
 First boot takes 5 to 10 minutes. Watch it with `sudo virsh console devvm` (log in as `owner`;
 `Ctrl+]` leaves). It's done when `/var/lib/devvm-firstboot.done` exists; the log is
-`/var/log/devvm-firstboot.log`. Then check that the cloud-init CD is gone:
-`sudo virsh domblklist devvm` should list only `vda`.
+`/var/log/devvm-firstboot.log`. Then run `sudo ./host/install.sh finish`. It ejects and deletes
+the seed CD, which holds the password hash.
+
+If the VM creation goes wrong, `sudo ./host/install.sh reset` deletes the VM and its disk (it
+asks you to type the name first), and you can run `vm` again.
 
 ### 2. Tailscale
 

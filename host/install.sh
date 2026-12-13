@@ -3,6 +3,8 @@
 #   sudo ./host/install.sh check     # read-only preflight, changes nothing
 #   sudo ./host/install.sh host      # packages, firewall, network, backup timer
 #   sudo ./host/install.sh vm        # download+verify image, create and start the VM
+#   sudo ./host/install.sh finish    # after first boot: eject and delete the seed CD
+#   sudo ./host/install.sh reset     # delete the VM and its disk (asks you to type its name)
 # Each phase stops at the first error. Re-running a finished phase is safe.
 # The only secret is the VM admin password: you type it at the prompt, it is hashed straight
 # away and only the hash goes into cloud-init (deleted again after the VM is created).
@@ -68,6 +70,7 @@ host() {
   step "packages"
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients virtinst nftables \
+    cloud-image-utils \
     dnsmasq-base ovmf curl ca-certificates
 
   step "host firewall for the VM (nft table inet devvm)"
@@ -114,13 +117,16 @@ b64() { base64 -w0 "$1"; }
 
 vm() {
   virsh net-info devnet >/dev/null 2>&1 || die "run the host phase first"
+  command -v cloud-localds >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cloud-image-utils
   if virsh dominfo "$VM_NAME" >/dev/null 2>&1; then die "VM $VM_NAME already exists"; fi
   local disk="$IMG_DIR/$VM_NAME.qcow2"
   [ -e "$disk" ] && die "$disk already exists; move it away first"
 
   step "Debian 13 cloud image (verified against SHA512SUMS)"
-  local work; work=$(mktemp -d); chmod 0700 "$work"
-  trap 'rm -rf "$work"' EXIT
+  # Global on purpose: the EXIT trap runs after vm() returns, when a local would be gone.
+  WORK=$(mktemp -d); chmod 0700 "$WORK"
+  trap 'rm -rf "${WORK:-/nonexistent}"' EXIT
+  local work=$WORK
   curl -fSLo "$work/$IMG_NAME" "$IMG_URL_DIR/$IMG_NAME"
   curl -fsSLo "$work/SHA512SUMS" "$IMG_URL_DIR/SHA512SUMS"
   (cd "$work" && grep " ${IMG_NAME}\$" SHA512SUMS | sha512sum -c -)
@@ -156,6 +162,16 @@ vm() {
   printf 'instance-id: %s-1\nlocal-hostname: %s\n' "$VM_NAME" "$VM_NAME" >"$work/meta-data"
   grep -q '@[A-Z_0-9]*@' "$work/user-data" && die "unrendered placeholder in user-data"
 
+  step "seed disk"
+  # Our own NoCloud seed CD, attached like any CD-ROM. (virt-install --cloud-init ends the first
+  # boot early and ejects its CD, which leaves a VM with no users.) It holds the password hash,
+  # so `finish` ejects and deletes it after first boot.
+  local seed=/var/lib/libvirt/boot/$VM_NAME-seed.iso
+  install -d -m 0711 /var/lib/libvirt/boot
+  rm -f "$seed"
+  (umask 077 && cloud-localds "$seed" "$work/user-data" "$work/meta-data")
+  chmod 0600 "$seed"
+
   step "create VM"
   local osinfo=debian13
   virt-install --osinfo list 2>/dev/null | grep -qw debian13 || osinfo=linux2024
@@ -163,24 +179,62 @@ vm() {
     --name "$VM_NAME" --memory "$VM_RAM_MB" --vcpus "$VM_VCPUS" --cpu host-passthrough \
     --osinfo "$osinfo" --import \
     --disk "path=$disk,format=qcow2,bus=virtio,cache=none,discard=unmap" \
+    --disk "path=$seed,device=cdrom,readonly=on" \
     --network "network=devnet,model=virtio,mac=$VM_MAC" \
-    --cloud-init "user-data=$work/user-data,meta-data=$work/meta-data" \
     --memballoon none --rng /dev/urandom \
     --channel unix,target.type=virtio,target.name=org.qemu.guest_agent.0 \
     --graphics none --console pty,target.type=serial \
-    --noautoconsole
+    --noautoconsole --wait 0
   virsh schedinfo "$VM_NAME" --config --live --set "cpu_shares=$VM_CPU_SHARES" >/dev/null
   virsh autostart "$VM_NAME"
+
+  sleep 15
+  [ "$(virsh domstate "$VM_NAME")" = running ] || die "VM is not running 15 s after start: see /var/log/libvirt/qemu/$VM_NAME.log"
+  echo "ok: VM running"
 
   echo
   echo "VM created and booting. First boot installs packages, Node, pnpm and Tailscale (5-10 min)."
   echo "Watch it:   sudo virsh console $VM_NAME    (log in as $ADMIN_USER; leave with Ctrl+])"
   echo "Done when:  test -f /var/lib/devvm-firstboot.done   (log: /var/log/devvm-firstboot.log)"
+  echo "Then:       sudo ./host/install.sh finish"
+}
+
+# After first boot: eject and delete the seed CD (it holds the password hash).
+finish() {
+  local seed=/var/lib/libvirt/boot/$VM_NAME-seed.iso
+  local dev
+  dev=$(virsh domblklist "$VM_NAME" --details | awk -v s="$seed" '$2=="cdrom" && $4==s {print $3}')
+  if [ -n "$dev" ]; then
+    local live=""
+    [ "$(virsh domstate "$VM_NAME")" = running ] && live=--live
+    virsh change-media "$VM_NAME" "$dev" --eject --config $live
+  fi
+  [ -e "$seed" ] && shred -u "$seed"
+  virsh domblklist "$VM_NAME"
+  echo "ok: seed CD ejected and deleted"
+}
+
+# Remove the VM, its disk and any seed CDs. Asks you to type the VM name first.
+reset() {
+  echo "This deletes VM '$VM_NAME', /var/lib/libvirt/images/$VM_NAME.qcow2 and its seed CDs."
+  echo "It does not touch devnet, the firewall, backups or anything else."
+  local answer
+  read -r -p "Type the VM name to confirm: " answer
+  [ "$answer" = "$VM_NAME" ] || die "not confirmed, nothing deleted"
+  if virsh dominfo "$VM_NAME" >/dev/null 2>&1; then
+    [ "$(virsh domstate "$VM_NAME")" = running ] && virsh destroy "$VM_NAME"
+    virsh undefine "$VM_NAME" --nvram 2>/dev/null || virsh undefine "$VM_NAME"
+  fi
+  rm -f "/var/lib/libvirt/images/$VM_NAME.qcow2"
+  find /var/lib/libvirt/boot -maxdepth 1 -type f \( -name 'virtinst-*-cloudinit.iso' -o -name "$VM_NAME-seed.iso" \) -print -exec shred -u {} \;
+  echo "ok: removed. Run: sudo ./host/install.sh vm"
 }
 
 case "${1:-}" in
   check) check ;;
   host) host ;;
   vm) vm ;;
-  *) echo "usage: sudo ./host/install.sh check|host|vm" >&2; exit 2 ;;
+  finish) finish ;;
+  reset) reset ;;
+  *) echo "usage: sudo ./host/install.sh check|host|vm|finish|reset" >&2; exit 2 ;;
 esac
