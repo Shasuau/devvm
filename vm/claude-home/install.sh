@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the central Claude setup (CLAUDE.md, rules, skills) into ~/.claude for the agent user.
+# Installs the central Claude setup (CLAUDE.md, rules, skills, settings) into ~/.claude for the agent user.
 # Run in the VM as `claude`, from a checkout of `main` (the user-reviewed version):
 #   git -C ~/code/vm-gatekeeper fetch -q origin && git -C ~/code/vm-gatekeeper checkout -q origin/main -- vm/claude-home
 #   bash ~/code/vm-gatekeeper/vm/claude-home/install.sh
@@ -16,4 +16,12 @@ for d in "$src"/skills/*/; do
   rm -rf "${dst:?}/skills/$name"
   cp -R "$d" "$dst/skills/$name"
 done
+# settings.json: merge our keys into the existing file, keeping the user's own (theme, etc.).
+if [ -f "$dst/settings.json" ]; then
+  tmp=$(mktemp "$dst/settings.json.XXXXXX")
+  jq -s '.[0] * .[1]' "$dst/settings.json" "$src/settings.json" >"$tmp"
+  chmod 600 "$tmp"; mv "$tmp" "$dst/settings.json"
+else
+  install -m 0600 "$src/settings.json" "$dst/settings.json"
+fi
 echo "installed: CLAUDE.md, rules ($(ls "$src/rules" | wc -l)), skills ($(ls "$src/skills" | tr '\n' ' '))"
