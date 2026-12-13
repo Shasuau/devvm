@@ -156,7 +156,7 @@ vm() {
         -e "s|@B64_FIRSTBOOT@|$(b64 "$REPO/vm/firstboot.sh")|" \
         -e "s|@B64_NFT@|$(b64 "$REPO/vm/nftables.conf")|" \
         -e "s|@B64_SSHD@|$(b64 "$work/sshd.conf")|" \
-        -e "s|@B64_AGENT_MD@|$(b64 "$REPO/vm/agent-CLAUDE.md")|" |
+        -e "s|@B64_AGENT_MD@|$(b64 "$REPO/vm/claude-home/CLAUDE.md")|" |
     DEVVM_KEYS="$keys" awk '/^@SSH_KEYS@$/ {print ENVIRON["DEVVM_KEYS"]; next} {print}' >"$work/user-data"
   unset hash
   printf 'instance-id: %s-1\nlocal-hostname: %s\n' "$VM_NAME" "$VM_NAME" >"$work/meta-data"
