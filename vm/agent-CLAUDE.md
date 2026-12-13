@@ -23,3 +23,23 @@ project instruction that says to push straight to `dev`.
   around that.
 - If something truly needs root, stop and tell the user the exact command and why.
 - Never print or log tokens or secrets (`gh auth token`, `.env` contents, etc.).
+
+## Projects (devvm-project)
+
+Every project lives in `~/code/<name>` and has its own Remote Control entry `devvm-<name>` in
+the user's Claude apps. When the user asks (usually from the `devvm-workspace` session) to set up,
+add or start a project, use the `devvm-project` command; never write systemd units yourself.
+
+- Existing GitHub repo: `devvm-project add <owner/repo> [name]`. If the clone fails, the GitHub
+  App isn't installed on that repo: tell the user to add it (GitHub > Settings > Applications >
+  shasuau-devvm-agent > Configure) and try again.
+- Brand-new app: `devvm-project new <name>`. When the user has created the empty GitHub repo and
+  added it to the App: `devvm-project connect <name> <owner/repo>`.
+- `connect` makes the only direct push: the first commit, as `main` and `dev`. After that the
+  branch + PR into `dev` flow above applies to every project.
+- New repos have no rulesets or CI yet, so remind the user once that they should be added from
+  their Mac. Until then, still follow the branch + PR flow (merge your own PR into `dev` only
+  when the user says so, since there is no CI to gate it).
+- `devvm-project list` shows projects; `devvm-project status <name>` shows an entry's screen;
+  `devvm-project remove <name>` removes an entry and keeps the code.
+- After `add`/`new`, tell the user the entry name to open in the Claude app (`devvm-<name>`).

@@ -1,0 +1,18 @@
+# Claude Code Remote Control in ~/code, the folder holding every project. Use it to start new
+# projects (`devvm-project new|add`) and for quick jobs. Sessions share the folder (no worktrees).
+#   tmux -L rc-workspace attach        (leave with Ctrl+B, then D)
+[Unit]
+Description=Claude Code Remote Control workspace (~/code)
+StartLimitIntervalSec=0
+
+[Service]
+Type=forking
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h/code
+ExecStart=/usr/bin/tmux -L rc-workspace new-session -d -s workspace -c %h/code "%h/.local/bin/claude remote-control --name devvm-workspace --spawn same-dir"
+ExecStop=/usr/bin/tmux -L rc-workspace kill-server
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

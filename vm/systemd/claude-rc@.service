@@ -1,0 +1,20 @@
+# Claude Code Remote Control for one project in ~/code/<instance>, as a user service of the
+# agent user. Managed with `devvm-project`; settings in ~/.config/devvm-projects/<instance>.env.
+# Runs in tmux on its own socket so it has a terminal and you can look at it:
+#   tmux -L rc-<instance> attach        (leave with Ctrl+B, then D)
+[Unit]
+Description=Claude Code Remote Control for project %i
+StartLimitIntervalSec=0
+
+[Service]
+Type=forking
+EnvironmentFile=%h/.config/devvm-projects/%i.env
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h/code/%i
+ExecStart=/usr/bin/tmux -L rc-%i new-session -d -s %i -c %h/code/%i "%h/.local/bin/claude remote-control --name ${RC_NAME} --spawn ${RC_SPAWN}"
+ExecStop=/usr/bin/tmux -L rc-%i kill-server
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Manage projects in the dev VM. Each project lives in ~/code/<name> and gets its own Claude
+# Remote Control entry ("devvm-<name>") in the Claude apps, started at boot. Runs as the agent
+# user; no sudo.
+#
+#   devvm-project add <owner/repo> [name]   clone a GitHub repo (the App must be installed on it)
+#   devvm-project new <name>                start an empty local project (git, one commit)
+#   devvm-project connect <name> <owner/repo>  link a `new` project to its GitHub repo and push
+#   devvm-project list                      show projects and whether their entry is running
+#   devvm-project status <name>             show what the project's Remote Control screen says
+#   devvm-project remove <name>             stop and remove the entry (keeps the code)
+set -euo pipefail
+
+CODE=$HOME/code
+CONF=$HOME/.config/devvm-projects
+
+die() { echo "devvm-project: $*" >&2; exit 1; }
+
+valid_name() {
+  [[ $1 =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || die "name must be lowercase letters, digits and dashes (max 40): '$1'"
+  [ "$1" != workspace ] || die "'workspace' is reserved"
+}
+valid_repo() { [[ $1 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "repo must look like owner/name: '$1'"; }
+
+# Mark the folder as trusted for Claude Code, so the Remote Control server never stops at the
+# "trust this folder?" question (it has no one to answer it).
+trust() {
+  local dir=$1 f=$HOME/.claude.json tmp
+  [ -f "$f" ] || echo '{}' >"$f"
+  tmp=$(mktemp "$f.XXXXXX")
+  jq --arg d "$dir" '.projects[$d] = ((.projects[$d] // {}) + {hasTrustDialogAccepted: true})' "$f" >"$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$f"
+}
+
+enable_entry() {
+  local name=$1 rc_name=${2:-devvm-$1}
+  install -d -m 0700 "$CONF"
+  printf 'RC_NAME=%s\nRC_SPAWN=worktree\n' "$rc_name" >"$CONF/$name.env"
+  trust "$CODE/$name"
+  systemctl --user daemon-reload
+  systemctl --user enable --now "claude-rc@$name.service" >/dev/null 2>&1
+  sleep 8
+  if systemctl --user is-active --quiet "claude-rc@$name.service"; then
+    echo "ok: '$rc_name' is starting; it shows up in the Claude apps (Code tab) within a minute."
+  else
+    echo "warning: the entry did not start. Check with: devvm-project status $name" >&2
+  fi
+}
+
+cmd=${1:-}
+case "$cmd" in
+  add)
+    repo=${2:-}; [ -n "$repo" ] || die "usage: devvm-project add <owner/repo> [name]"
+    valid_repo "$repo"
+    name=${3:-$(basename "$repo" | tr 'A-Z_.' 'a-z--')}
+    valid_name "$name"
+    [ ! -e "$CODE/$name" ] || die "$CODE/$name already exists"
+    if ! git clone -q "https://github.com/$repo.git" "$CODE/$name"; then
+      die "could not clone $repo. Is the GitHub App (shasuau-devvm-agent) installed on it? GitHub: Settings > Applications > Configure > add the repo."
+    fi
+    enable_entry "$name"
+    ;;
+  new)
+    name=${2:-}; [ -n "$name" ] || die "usage: devvm-project new <name>"
+    valid_name "$name"
+    [ ! -e "$CODE/$name" ] || die "$CODE/$name already exists"
+    mkdir -p "$CODE/$name"
+    git -C "$CODE/$name" init -q -b main
+    printf '# %s\n' "$name" >"$CODE/$name/README.md"
+    git -C "$CODE/$name" add README.md
+    git -C "$CODE/$name" commit -q -m "Start $name"
+    enable_entry "$name"
+    echo "When its GitHub repo exists: devvm-project connect $name <owner/repo>"
+    ;;
+  connect)
+    name=${2:-}; repo=${3:-}
+    [ -n "$name" ] && [ -n "$repo" ] || die "usage: devvm-project connect <name> <owner/repo>"
+    valid_name "$name"; valid_repo "$repo"
+    [ -d "$CODE/$name/.git" ] || die "no project $name"
+    git -C "$CODE/$name" remote get-url origin >/dev/null 2>&1 && die "$name already has a remote"
+    git -C "$CODE/$name" remote add origin "https://github.com/$repo.git"
+    # The one direct push: the new repo's first commit, as main and dev, so the usual
+    # branch -> PR into dev flow works from the start.
+    git -C "$CODE/$name" branch -f dev HEAD
+    git -C "$CODE/$name" push -u origin main dev ||
+      die "push failed. Does $repo exist, is it empty, and is the GitHub App installed on it?"
+    git -C "$CODE/$name" checkout -q dev
+    ;;
+  list)
+    printf '%-24s %-26s %s\n' PROJECT "ENTRY IN APP" STATE
+    for f in "$CONF"/*.env; do
+      [ -e "$f" ] || continue
+      name=$(basename "$f" .env)
+      rc=$(sed -n 's/^RC_NAME=//p' "$f")
+      printf '%-24s %-26s %s\n' "$name" "$rc" "$(systemctl --user is-active "claude-rc@$name.service" 2>/dev/null || true)"
+    done
+    printf '%-24s %-26s %s\n' "(workspace: ~/code)" devvm-workspace "$(systemctl --user is-active claude-rc-workspace.service 2>/dev/null || true)"
+    ;;
+  status)
+    name=${2:-}; [ -n "$name" ] || die "usage: devvm-project status <name>"
+    sock=rc-$name; [ "$name" = workspace ] || valid_name "$name"
+    tmux -L "$sock" capture-pane -p 2>/dev/null | grep -v '^[[:space:]]*$' | tail -12 || echo "not running"
+    ;;
+  remove)
+    name=${2:-}; [ -n "$name" ] || die "usage: devvm-project remove <name>"
+    valid_name "$name"
+    systemctl --user disable --now "claude-rc@$name.service" >/dev/null 2>&1 || true
+    rm -f "$CONF/$name.env"
+    echo "ok: entry for $name removed. The code is still in $CODE/$name."
+    ;;
+  *)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    [ -z "$cmd" ] || exit 2
+    ;;
+esac

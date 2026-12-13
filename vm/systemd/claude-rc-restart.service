@@ -1,0 +1,9 @@
+# Weekly: update Claude Code, then restart every Remote Control entry so they run the new version.
+[Unit]
+Description=Update Claude Code and restart Remote Control entries
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStartPre=-%h/.local/bin/claude update
+ExecStart=/usr/bin/systemctl --user restart claude-rc@*.service claude-rc-workspace.service
