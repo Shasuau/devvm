@@ -77,6 +77,9 @@ Each new feature starts from the latest `dev`: before its SPEC, with a clean wor
   STOP.
 - Never skip, disable or delete a test to get CI green.
 - Keep your own context small: don't cat large files or full test logs; use tail and grep.
+- Run every subagent (planner, coder, scorer, reviewer) in the FOREGROUND (Agent tool with
+  run_in_background: false) and wait for its result. Never end your turn or exit while a subagent or
+  background command is still running: this is a headless session, and exiting kills them.
 
 ## Transient tool failures
 If a command is refused with "classifier gave no verdict" (a transient outage, not a judgement), retry it a
