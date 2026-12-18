@@ -57,6 +57,10 @@ PR there; never edit `~/.claude/` directly.
   repos the user added to the App.
 - Managing projects (add, new, connect, list, remove): use the `devvm-project` skill.
 - Heavy test suites that need Docker or browsers run in CI on the PR, not here.
+- Exception, to see a UI the way the user does: a headless browser (Playwright's Chromium,
+  installed for `claude`, no sudo) may run here, only against `localhost` or a staging site opened
+  through an approved `gk access` tunnel, never production. Use it to click through pages and take
+  screenshots, not to run test suites; sign in only with a staging test account.
 
 ## Hosting
 
