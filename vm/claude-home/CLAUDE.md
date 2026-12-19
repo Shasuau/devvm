@@ -60,7 +60,8 @@ PR there; never edit `~/.claude/` directly.
 - Exception, to see a UI the way the user does: a headless browser (Playwright's Chromium,
   installed for `claude`, no sudo) may run here, only against `localhost` or a staging site opened
   through an approved `gk access` tunnel, never production. Use it to click through pages and take
-  screenshots, not to run test suites; sign in only with a staging test account.
+  screenshots, not to run test suites; sign in only with a staging test account. Install, repair
+  and usage: `vm/browser/README.md` in the `devvm` repo.
 
 ## Hosting
 
