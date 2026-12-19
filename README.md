@@ -114,6 +114,9 @@ open auto-merging PRs into `dev`.
 
 Reattach from any device with `tmux attach -t planner`.
 
+Optional, for looking at a UI from the VM (localhost or a staging site through `gk access`, never
+production): a headless browser for `claude`, no sudo. See [`vm/browser/README.md`](vm/browser/README.md).
+
 ### 6. Your Mac
 
 The planner clone already lives outside iCloud, at `~/Dev/Shared-Cal-App`; `~/Desktop/Dev-Stuff`

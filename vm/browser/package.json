@@ -1,0 +1,8 @@
+{
+  "name": "devvm-browser",
+  "private": true,
+  "description": "Headless Chromium (Playwright) for the claude user on the dev VM. Installed by install-playwright.sh into ~/.local/lib/devvm-browser.",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}
