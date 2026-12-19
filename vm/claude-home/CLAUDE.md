@@ -33,6 +33,8 @@ PR there; never edit `~/.claude/` directly.
   in the chat.
 - Building several features unattended (a phase, a feature list) uses the build pipeline: follow the
   `feature-batches` skill. You coordinate and update the user after each batch of 4.
+- Any UI work (designing, building, restyling or reviewing screens, pages or components, even a
+  small tweak) follows the `ui-design` skill; its design files live in the project's `docs/design/`.
 - Notes that must outlive a session (progress, decisions) go in the project's `docs/`, never only
   in the conversation.
 
